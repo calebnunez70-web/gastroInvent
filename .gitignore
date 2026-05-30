@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Base de datos local
+*.db
+
+# Entornos virtuales
+venv/
+env/
+.env
+
+# IDE
+.vscode/
+*.idea/

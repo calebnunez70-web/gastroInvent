@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — GastroInvent{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card--blue">
+      <div class="stat-icon"><i class="bi bi-boxes"></i></div>
+      <div>
+        <div class="stat-value" id="s-total">—</div>
+        <div class="stat-label">Total de productos</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card--green">
+      <div class="stat-icon"><i class="bi bi-currency-dollar"></i></div>
+      <div>
+        <div class="stat-value" id="s-valor">—</div>
+        <div class="stat-label">Valor del inventario</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card--orange">
+      <div class="stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div>
+        <div class="stat-value" id="s-bajo">—</div>
+        <div class="stat-label">Stock bajo (≤ 5)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="stat-card stat-card--red">
+      <div class="stat-icon"><i class="bi bi-x-circle-fill"></i></div>
+      <div>
+        <div class="stat-value" id="s-sin">—</div>
+        <div class="stat-label">Sin stock</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Bottom row -->
+<div class="row g-3">
+
+  <!-- Últimos productos -->
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-clock-history me-2 text-primary"></i>Últimos productos registrados</span>
+        <a href="/productos" class="btn btn-sm btn-outline-primary">Ver todos</a>
+      </div>
+      <div class="card-body p-0">
+        <table class="table table-hover mb-0" id="tbl-recientes">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th class="text-end">Precio</th>
+              <th class="text-center">Cantidad</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td colspan="5" class="text-center py-3 text-muted">Cargando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alertas de stock -->
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">
+        <i class="bi bi-bell-fill me-2 text-warning"></i>Alertas de stock
+      </div>
+      <div class="card-body p-0" id="alertas-container">
+        <div class="text-center py-4 text-muted">Cargando...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadDashboard() {
+    try {
+      const res  = await fetch('/api/dashboard/stats');
+      const data = await res.json();
+
+      document.getElementById('s-total').textContent = data.total_productos;
+      document.getElementById('s-valor').textContent =
+        '$ ' + data.valor_total.toLocaleString('es-CO');
+      document.getElementById('s-bajo').textContent  = data.stock_bajo;
+      document.getElementById('s-sin').textContent   = data.sin_stock;
+
+      // Recientes
+      const tbody = document.querySelector('#tbl-recientes tbody');
+      if (data.recientes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Sin productos</td></tr>';
+      } else {
+        tbody.innerHTML = data.recientes.map(p => `
+          <tr>
+            <td><span class="badge bg-secondary">#${p.id}</span></td>
+            <td>${p.nombre}</td>
+            <td>${p.categoria || '<span class="text-muted">—</span>'}</td>
+            <td class="text-end">$ ${parseFloat(p.precio).toLocaleString('es-CO')}</td>
+            <td class="text-center">${stockBadge(p.cantidad)}</td>
+          </tr>`).join('');
+      }
+
+      // Alertas
+      const ac = document.getElementById('alertas-container');
+      if (data.alertas.length === 0) {
+        ac.innerHTML = `
+          <div class="text-center py-4">
+            <i class="bi bi-check-circle-fill text-success fs-2 d-block mb-2"></i>
+            <span class="text-muted">Todo el stock está en buen nivel</span>
+          </div>`;
+      } else {
+        ac.innerHTML = `<ul class="list-group list-group-flush">` +
+          data.alertas.map(p => `
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              <div>
+                <strong>${p.nombre}</strong>
+                <div class="small text-muted">${p.categoria || 'Sin categoría'}</div>
+              </div>
+              ${stockBadge(p.cantidad)}
+            </li>`).join('') +
+          `</ul>`;
+      }
+
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function stockBadge(qty) {
+    if (qty === 0)  return `<span class="badge bg-danger">Sin stock</span>`;
+    if (qty <= 5)   return `<span class="badge bg-warning text-dark">${qty} unid.</span>`;
+    return `<span class="badge bg-success">${qty} unid.</span>`;
+  }
+
+  loadDashboard();
+</script>
+{% endblock %}
